@@ -3,38 +3,48 @@ import mediapipe as mp
 import pyautogui
 import math
 import subprocess
+import sys
 import time
-from AppKit import (
-    NSApplication,
-    NSApplicationActivationPolicyAccessory,
-    NSMakePoint,
-    NSScreen,
-    NSWindowCollectionBehaviorFullScreenNone,
-    NSWindowCollectionBehaviorMoveToActiveSpace,
-)
+import webbrowser
 
-# Place les deux fenêtres dans la zone utile de l'écran principal.
-screen = NSScreen.mainScreen()
-area = screen.visibleFrame()
-left = round(area.origin.x)
-top = round(screen.frame().size.height - area.origin.y - area.size.height)
-width = round(area.size.width)
-height = round(area.size.height)
-game_width = round(width * 0.64)
-camera_width = round(width * 0.34)
+GAME_URL = "https://www.google.com/fbx?fbx=snake_arcade"
+is_macos = sys.platform == "darwin"
 
-# Active Safari avant de créer la fenêtre caméra, dans le même espace macOS.
-subprocess.run(
-    [
-        "osascript", "-e",
-        f'''tell application "Safari"
-            make new document with properties {{URL:"https://www.google.com/fbx?fbx=snake_arcade"}}
-            set bounds of front window to {{{left}, {top}, {left + game_width}, {top + height}}}
-            activate
-        end tell''',
-    ],
-    check=True,
-)
+if is_macos:
+    from AppKit import (
+        NSApplication,
+        NSApplicationActivationPolicyAccessory,
+        NSMakePoint,
+        NSScreen,
+        NSWindowCollectionBehaviorFullScreenNone,
+        NSWindowCollectionBehaviorMoveToActiveSpace,
+    )
+
+    # Place les deux fenêtres dans la zone utile de l'écran principal.
+    screen = NSScreen.mainScreen()
+    area = screen.visibleFrame()
+    left = round(area.origin.x)
+    top = round(screen.frame().size.height - area.origin.y - area.size.height)
+    width = round(area.size.width)
+    height = round(area.size.height)
+    game_width = round(width * 0.64)
+    camera_width = round(width * 0.34)
+
+    # Active Safari avant de créer la fenêtre caméra, dans le même espace macOS.
+    subprocess.run(
+        [
+            "osascript", "-e",
+            f'''tell application "Safari"
+                make new document with properties {{URL:"{GAME_URL}"}}
+                set bounds of front window to {{{left}, {top}, {left + game_width}, {top + height}}}
+                activate
+            end tell''',
+        ],
+        check=True,
+    )
+else:
+    webbrowser.open(GAME_URL)
+
 time.sleep(1)
 
 # Setup MediaPipe Hands
@@ -92,13 +102,13 @@ while True:
         x2, y2 = int(tip.x * w), int(tip.y * h)
         cv2.line(frame, (x1, y1), (x2, y2), (0, 0, 255), 3)  # ✅ ajouté pour debug visuel
 
-    if not camera_visible:
+    if is_macos and not camera_visible:
         app = NSApplication.sharedApplication()
         app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)
         cv2.namedWindow("Camera", cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
 
     cv2.imshow("Camera", frame)
-    if not camera_visible:
+    if is_macos and not camera_visible:
         cv2.resizeWindow("Camera", camera_width, round(camera_width * 9 / 16))
         for window in app.windows():
             if window.title() == "Camera":
